@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PaymentStatus {
+  pending
+  success
+  failed
+  refunded
+}
+
+enum BookingStatus {
+  pending
+  confirmed
+  cancelled
+}
+
+model User {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  password  String
+  createdAt  DateTime  @default(now())
+  wishlists Wishlist[]
+  bookings  Booking[]
+  reviews   Review[]
+
+  @@index([email])
+}
+
+model Tour {
+  id            String       @id @default(cuid())
+  title         String
+  location      String
+  country       String
+  price         Decimal      @db.Decimal(10, 2)
+  discountPrice Decimal?     @db.Decimal(10, 2)
+  duration      Int
+  maxGroupSize  Int
+  rating        Float        @default(0)
+  totalReviews  Int          @default(0)
+  description   String
+  category      String
+  createdAt     DateTime     @default(now())
+  images        TourImage[]
+  itinerary     Itinerary[]
+  wishlists     Wishlist[]
+  bookings      Booking[]
+  reviews       Review[]
+
+  @@index([location])
+  @@index([country])
+  @@index([category])
+  @@index([price])
+  @@index([createdAt])
+}
+
+model TourImage {
+  id        String   @id @default(cuid())
+  tourId    String
+  url       String
+  createdAt DateTime @default(now())
+  tour      Tour     @relation(fields: [tourId], references: [id], onDelete: Cascade)
+
+  @@index([tourId])
+}
+
+model Itinerary {
+  id          String   @id @default(cuid())
+  tourId      String
+  dayNumber   Int
+  title       String
+  description String
+  createdAt   DateTime @default(now())
+  tour        Tour     @relation(fields: [tourId], references: [id], onDelete: Cascade)
+
+  @@unique([tourId, dayNumber])
+  @@index([tourId])
+}
+
+model Wishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  tourId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tour      Tour     @relation(fields: [tourId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tourId])
+  @@index([userId])
+  @@index([tourId])
+}
+
+model Booking {
+  id            String         @id @default(cuid())
+  userId        String
+  tourId        String
+  date          DateTime
+  peopleCount   Int
+  totalPrice    Decimal        @db.Decimal(10, 2)
+  paymentStatus PaymentStatus  @default(pending)
+  bookingStatus BookingStatus  @default(pending)
+  createdAt     DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tour          Tour           @relation(fields: [tourId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tourId])
+  @@index([date])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  tourId    String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tour      Tour     @relation(fields: [tourId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, tourId])
+  @@index([tourId])
+  @@index([userId])
+}
