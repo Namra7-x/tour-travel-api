@@ -12,40 +12,39 @@ import { errorHandler } from "./middleware/error.middleware.js";
 const app = express();
 app.disable("x-powered-by");
 
-const allowedOrigins = (process.env.CORS_ORIGIN || "")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+// ✅ PRO CORS (dev + production safe)
+if (process.env.NODE_ENV === "development") {
+  app.use(cors()); // allow all in dev
+} else {
+  const allowedOrigins = (process.env.CORS_ORIGIN || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
-const corsOptions = {
-  origin(origin, callback) {
-    if (!origin) {
-      callback(null, true);
-      return;
-    }
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
 
-    if (allowedOrigins.length === 0) {
-      if (process.env.NODE_ENV === "production") {
-        callback(new AppError("CORS_ORIGIN is not configured", 500));
-        return;
-      }
+        if (allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
 
-      callback(null, true);
-      return;
-    }
+        return callback(
+          new AppError(`CORS blocked for origin ${origin}`, 403)
+        );
+      },
+      credentials: true,
+    })
+  );
+}
 
-    if (allowedOrigins.includes(origin)) {
-      callback(null, true);
-      return;
-    }
-
-    callback(new AppError(`CORS blocked for origin ${origin}`, 403));
-  },
-  credentials: true,
-};
-
-app.use(cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
+
+// ✅ IMPORTANT (fixes Render 521)
+app.get("/", (req, res) => {
+  res.send("API is running 🚀");
+});
 
 app.get("/health", (req, res) => {
   res.status(200).json({
